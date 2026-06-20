@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+.vite
+
+# Ne jamais committer de données santé / clés
+*.zip
+samsung_health_export/
+.env
+.env.*
