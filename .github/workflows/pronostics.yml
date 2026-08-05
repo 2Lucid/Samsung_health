@@ -1,0 +1,42 @@
+name: Pronostics hippodrome
+
+on:
+  workflow_dispatch:
+    inputs:
+      reunion:
+        description: "Numéro de réunion (ex: 6)"
+        required: true
+        default: "6"
+      courses:
+        description: "Courses, ex: 4,5,6"
+        required: true
+        default: "4,5,6"
+      date:
+        description: "Date JJMMAAAA (vide = aujourd'hui)"
+        required: false
+      post:
+        description: "Canaux (telegram,discord) — vide = console seulement"
+        required: false
+  # Décommentez pour un envoi automatique planifié (heures en UTC) :
+  # schedule:
+  #   - cron: "0 18 * * *"   # tous les jours à 20:00 heure de Paris (été)
+
+jobs:
+  pronostics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r hippodrome/requirements.txt
+      - name: Générer et poster
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          ARGS="--reunion ${{ inputs.reunion || '6' }} --courses ${{ inputs.courses || '4,5,6' }}"
+          if [ -n "${{ inputs.date }}" ]; then ARGS="$ARGS --date ${{ inputs.date }}"; fi
+          if [ -n "${{ inputs.post }}" ]; then ARGS="$ARGS --post ${{ inputs.post }}"; fi
+          python hippodrome/main.py $ARGS
