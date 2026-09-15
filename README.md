@@ -116,3 +116,19 @@ src/
 - Aucune donnée brute n'est envoyée nulle part.
 - L'IA ne reçoit qu'un résumé agrégé (volumes, tendances, charge, moyennes) — visible dans l'onglet IA.
 - Clé API et données stockées **localement** (IndexedDB). « Effacer les données » nettoie tout.
+
+---
+
+## 🏛️ Bonus — Lycée Stanislas (Cannes) en 3D
+
+Une page autonome, sans rapport avec Samsung Health, qui reconstitue le campus de l'Institut Stanislas
+de Cannes en 3D (Three.js) : bâtiment historique « Chaminade » (1870/1885) avec ses avant-corps et toits
+en pavillon, chapelle de 1882 à chœur polygonal, cour d'honneur plantée de platanes, palmiers, et les
+bâtiments récents extrudés depuis les emprises OpenStreetMap.
+
+- Fichier : `public/lycee-stanislas-3d.html` (ouvrable directement dans un navigateur, ou via
+  http://localhost:5173/lycee-stanislas-3d.html avec `npm run dev`)
+- Interactions : glisser pour tourner, molette / pincement pour zoomer, clic droit pour déplacer,
+  clic sur un bâtiment pour sa fiche, curseur d'heure pour la lumière, points de vue prédéfinis.
+- Sources : emprises et rues © contributeurs OpenStreetMap (ODbL) ; architecture d'après la notice
+  Mérimée IA06000526. Hauteurs, décor et attribution des bâtiments récents sont indicatifs.

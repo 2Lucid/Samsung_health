@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Stanislas Cannes en 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --ink:#16232F; --panel:rgba(20,32,44,.88); --panel-2:rgba(255,255,255,.06);
+  --text:#EDE6D6; --muted:#9FB0BE; --line:rgba(237,230,214,.14);
+  --accent:#D2704B; --accent-soft:rgba(210,112,75,.2); --ochre:#D8B078; --sky:#7FB0DA;
+  --font-display:'Fraunces',Georgia,'Times New Roman',serif;
+  --font-body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --font-mono:'IBM Plex Mono','SFMono-Regular',Consolas,monospace;
+  color-scheme: dark;
+}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--text);font-family:var(--font-body);font-size:14px;line-height:1.45;overflow:hidden;-webkit-font-smoothing:antialiased}
+#app{position:relative;width:100%;height:100%;overflow:hidden}
+#scene{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#scene.dragging{cursor:grabbing}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.label{position:absolute;left:0;top:0;transform:translate(-50%,-100%);white-space:nowrap;font-family:var(--font-mono);font-size:11px;letter-spacing:.02em;color:#fff;background:rgba(20,32,44,.72);padding:3px 7px 3px 6px;border-radius:3px;border-left:2px solid var(--accent);will-change:transform;transition:opacity .2s}
+.label small{color:var(--muted);margin-left:5px}
+.label.street{background:none;border:0;color:#2b3a47;font-size:10px;text-transform:uppercase;letter-spacing:.14em;text-shadow:0 0 4px rgba(255,255,255,.8),0 0 8px rgba(255,255,255,.6)}
+.label.sel{background:var(--accent);color:#fff;border-color:#fff}
+.label.sel small{color:rgba(255,255,255,.8)}
+
+/* Fiche d'inventaire */
+.fiche{position:absolute;left:16px;top:16px;width:320px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);display:flex;flex-direction:column;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:6px;box-shadow:0 18px 50px rgba(10,20,30,.35);overflow:hidden}
+.fiche header{padding:16px 18px 12px;border-bottom:1px solid var(--line);cursor:default}
+.eyebrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.eyebrow b{font-weight:500;color:var(--ochre)}
+.fiche h1{font-family:var(--font-display);font-weight:500;font-size:28px;line-height:1.05;letter-spacing:-.01em;margin:8px 0 4px;text-wrap:balance;font-variation-settings:"opsz" 60}
+.fiche h1 span{display:block;font-size:16px;font-weight:300;font-style:italic;color:var(--muted);letter-spacing:0;margin-top:2px}
+.address{font-size:12.5px;color:var(--muted);margin:0}
+.fiche .body{overflow:auto;padding:0 0 8px;flex:1 1 auto;scrollbar-width:thin}
+#sel{padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel-2);min-height:64px}
+#sel .k{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin:0 0 4px}
+#sel h2{font-family:var(--font-display);font-weight:500;font-size:18px;margin:0 0 4px;line-height:1.15;font-variation-settings:"opsz" 30}
+#sel p{margin:0;font-size:12.5px;color:#D5DCE2}
+#sel p+p{margin-top:4px}
+.list{list-style:none;margin:0;padding:6px 0}
+.list button{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:baseline;width:100%;text-align:left;background:none;border:0;color:var(--text);font:inherit;padding:7px 18px;cursor:pointer;border-left:2px solid transparent}
+.list button:hover{background:var(--panel-2)}
+.list button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.list button.active{border-left-color:var(--accent);background:var(--accent-soft)}
+.list .yr{font-family:var(--font-mono);font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.list .nm{font-size:13px}
+.list .nm small{display:block;color:var(--muted);font-size:11.5px}
+.list .grp{padding:10px 18px 2px;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.foot{padding:10px 18px 12px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);line-height:1.4}
+.foot a{color:var(--ochre);text-decoration:none;border-bottom:1px solid rgba(216,176,120,.35)}
+.handle{display:none}
+
+/* Contrôles */
+.controls{position:absolute;right:16px;bottom:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+.controls>*{pointer-events:auto}
+.views{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;max-width:min(560px,calc(100vw - 32px))}
+.chip{background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);color:var(--text);font:inherit;font-size:12.5px;padding:7px 12px;border-radius:999px;cursor:pointer;transition:background .15s,border-color .15s}
+.chip:hover{border-color:rgba(237,230,214,.4)}
+.chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.bar{display:flex;align-items:center;gap:12px;background:var(--panel);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.bar label{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.bar input[type=range]{width:150px;accent-color:var(--accent)}
+.bar .hour{font-family:var(--font-mono);font-size:12.5px;color:var(--text);min-width:44px;text-align:right;font-variant-numeric:tabular-nums}
+.bar input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.hint{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;color:#2b3a47;text-shadow:0 0 6px rgba(255,255,255,.7);padding-right:4px}
+.compass{position:absolute;right:16px;top:16px;width:46px;height:46px;border-radius:50%;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:grid;place-items:center;pointer-events:none}
+.compass svg{width:34px;height:34px;transform-origin:50% 50%}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:var(--sky);color:#1b2b3a;font-family:var(--font-display);font-size:20px;font-style:italic;transition:opacity .5s;z-index:5}
+#loading.off{opacity:0;pointer-events:none}
+
+@media (max-width:720px){
+  .fiche{left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;border-radius:14px 14px 0 0;max-height:52%;transform:translateY(calc(100% - 92px));transition:transform .3s ease}
+  .fiche.open{transform:none}
+  .handle{display:block;width:40px;height:4px;border-radius:2px;background:rgba(237,230,214,.35);margin:8px auto -4px}
+  .fiche header{padding:8px 16px 10px;cursor:pointer}
+  .fiche h1{font-size:22px}
+  .fiche h1 span{display:inline;font-size:14px;margin-left:6px}
+  .controls{right:12px;left:12px;top:12px;bottom:auto;align-items:stretch}
+  .views{justify-content:flex-start;max-width:none}
+  .chip{font-size:12px;padding:6px 10px}
+  .bar{padding:6px 10px;gap:10px;flex-wrap:wrap}
+  .bar input[type=range]{width:110px}
+  .hint,.compass{display:none}
+}
+@media (prefers-reduced-motion:reduce){.fiche{transition:none}}
+</style>
+
+<div id="app">
+  <canvas id="scene" aria-label="Modèle 3D de l'Institut Stanislas de Cannes"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="loading">Chargement du modèle…</div>
+
+  <aside class="fiche" id="fiche">
+    <div class="handle" aria-hidden="true"></div>
+    <header id="ficheHead">
+      <div class="eyebrow"><span>Inventaire · Cannes (06)</span><b>IA06000526</b></div>
+      <h1>Institut Stanislas <span>Cannes, en 3D</span></h1>
+      <p class="address">1, place Stanislas · fondé en 1866 par les Marianistes, sur les plans de Laurent Vianay</p>
+    </header>
+    <div class="body">
+      <div id="sel">
+        <p class="k">Sélection</p>
+        <h2>Vue d'ensemble du campus</h2>
+        <p>Cliquez un bâtiment dans la scène ou dans la liste. Glissez pour tourner, molette ou pincement pour zoomer, clic droit ou deux doigts pour déplacer.</p>
+      </div>
+      <ul class="list" id="list"></ul>
+    </div>
+    <div class="foot">Reconstitution stylisée. Emprises et rues d'après <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (ODbL) ; architecture d'après la notice Mérimée IA06000526. Hauteurs, décor et attribution des bâtiments récents : indicatifs.</div>
+  </aside>
+
+  <div class="compass" aria-hidden="true"><svg id="compass" viewBox="0 0 34 34"><polygon points="17,3 21,17 17,14 13,17" fill="#D2704B"/><polygon points="17,31 21,17 17,20 13,17" fill="#EDE6D6" opacity=".6"/><text x="17" y="9.5" font-size="7" font-family="IBM Plex Mono, monospace" fill="#fff" text-anchor="middle" font-weight="600">N</text></svg></div>
+
+  <div class="controls">
+    <div class="views" id="views" role="group" aria-label="Points de vue"></div>
+    <div class="bar">
+      <label for="hour">Heure <input type="range" id="hour" min="6" max="21" step="0.25" value="10.5"><span class="hour" id="hourOut">10h30</span></label>
+      <label for="showLabels"><input type="checkbox" id="showLabels" checked> Étiquettes</label>
+    </div>
+    <div class="hint">glisser · molette · clic droit = déplacer</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const SITE = {"campus":[[-63.3,-38.0],[-68.0,-35.7],[-65.6,-18.1],[-57.1,43.6],[-56.3,48.8],[-55.4,53.4],[-54.3,57.7],[-53.4,61.6],[-51.2,69.0],[-48.9,76.8],[-48.0,77.0],[-38.2,75.7],[-35.3,75.3],[-1.5,71.0],[4.5,70.1],[7.9,12.0],[50.4,-18.6],[61.5,-10.0],[68.5,-0.5],[78.3,-6.4],[82.4,-9.0],[93.8,-16.0],[95.1,-16.7],[98.0,-18.5],[84.7,-42.2],[80.7,-46.8],[67.6,-49.6],[52.1,-52.9],[37.5,-55.8],[30.7,-54.9],[6.0,-51.1],[-23.8,-46.4],[-44.9,-43.1],[-52.7,-41.9],[-58.7,-41.0],[-60.6,-40.6],[-61.8,-39.2]],"buildings":[{"id":"loge","name":"Pavillon d'entrée","sub":"Accueil, place Stanislas (indicatif)","year":1870,"levels":1,"color":"#E2CFA3","pts":[[-44.3,-39.2],[-23.0,-42.6],[-23.8,-46.4],[-44.9,-43.1]]},{"id":"annexe","name":"Annexe nord-est","sub":"Laboratoires","year":"1997-2013","levels":3,"color":"#E6DFD0","pts":[[52.1,-52.9],[51.1,-48.2],[51.3,-45.7],[53.1,-46.0],[53.5,-43.5],[51.6,-43.2],[65.6,-40.1],[67.6,-49.6]]},{"id":"loge2","name":"Portail","sub":"","year":1870,"levels":1,"color":"#E2CFA3","pts":[[-58.7,-41.0],[-58.6,-40.5],[-58.6,-40.4],[-58.3,-39.6],[-57.8,-39.0],[-57.4,-38.7],[-56.7,-38.2],[-56.0,-38.0],[-54.9,-38.0],[-51.9,-38.4],[-52.7,-41.9]]},{"id":"resto","name":"Restaurant scolaire","sub":"Self & cuisines","year":"1997-2013","levels":2,"color":"#E3DCCB","pts":[[-47.7,68.6],[-37.5,67.5],[-41.4,41.6],[-51.9,43.0]]},{"id":"lycee","name":"Bâtiment lycée","sub":"Lycée (attribution indicative)","year":1991,"levels":3,"color":"#ECE7DB","pts":[[-17.1,33.4],[-17.7,62.6],[-0.4,62.8],[-0.1,33.8]]},{"id":"college","name":"Bâtiment collège","sub":"Collège (attribution indicative)","year":1970,"levels":4,"color":"#E6DFD0","pts":[[-17.1,33.4],[-0.1,33.8],[0.0,32.3],[-6.9,2.1],[-7.5,2.2],[-14.0,3.7],[-15.2,-0.6],[-19.9,0.4],[-18.8,4.9],[-23.4,5.8],[-17.1,31.7]]},{"id":"gym","name":"Complexe sportif","sub":"Gymnase","year":"1997-2013","levels":1,"color":"#D5D9DC","pts":[[93.8,-16.0],[95.1,-16.7],[81.8,-38.7],[68.9,-31.2],[74.2,-22.5],[77.8,-16.6],[82.4,-9.0]]},{"id":"lalanne","name":"Bâtiment Lalanne","sub":"Primaire & internat","year":1966,"levels":5,"color":"#EFE9DC","pts":[[-57.1,43.6],[-51.9,43.0],[-41.4,41.6],[-41.9,38.0],[-44.3,38.3],[-47.0,19.3],[-44.5,18.9],[-45.1,14.8],[-47.1,15.1],[-51.9,-19.9],[-52.9,-19.8],[-52.7,-20.5],[-53.1,-23.9],[-54.9,-26.5],[-58.0,-27.5],[-61.5,-27.3],[-60.9,-23.0],[-60.3,-18.8],[-65.1,-18.2],[-65.6,-18.1]]},{"id":"preau","name":"Préau sud","sub":"Galerie couverte","year":"1997-2013","levels":1,"color":"#D9D2C2","pts":[[-1.5,71.0],[-1.3,67.3],[-18.1,69.5],[-18.3,68.7],[-35.8,71.3],[-35.3,75.3]]},{"id":"resto2","name":"Restaurant scolaire (annexe)","sub":"","year":"1997-2013","levels":2,"color":"#E3DCCB","pts":[[-51.2,69.0],[-47.7,68.6],[-51.9,43.0],[-57.1,43.6],[-56.3,48.8],[-55.4,53.4],[-54.3,57.7],[-53.4,61.6]]}],"neighbours":[{"h":10,"pts":[[147.1,6.2],[154.6,10.5],[162.6,-2.6],[162.8,-2.8],[156.8,-10.0],[153.7,-4.9],[149.8,1.7]]},{"h":10,"pts":[[-77.4,-4.6],[-74.0,-6.5],[-76.0,-21.2],[-77.2,-21.1],[-78.9,-32.7],[-83.4,-35.0],[-88.7,-37.7],[-100.7,-31.2],[-101.1,-31.6],[-110.2,-26.8],[-109.7,-22.7]]},{"h":10,"pts":[[-25.0,-106.2],[-27.2,-116.8],[-28.2,-116.5],[-28.1,-115.7],[-33.4,-114.6],[-33.9,-116.5],[-71.0,-108.6],[-68.2,-95.5],[-31.0,-103.4],[-31.3,-104.9]]},{"h":10,"pts":[[126.8,-80.3],[123.8,-82.9],[124.4,-80.5],[122.0,-80.0],[124.7,-77.6]]},{"h":10,"pts":[[134.0,-35.3],[132.1,-26.7],[139.7,-24.9],[140.3,-27.2],[141.8,-33.6]]},{"h":10,"pts":[[144.8,-63.2],[141.9,-74.4],[141.8,-74.4],[133.9,-72.3],[133.4,-73.9],[129.1,-72.0],[129.6,-70.9],[133.5,-61.0],[136.8,-61.3]]},{"h":10,"pts":[[93.9,-111.7],[92.9,-111.3],[96.5,-101.1],[101.4,-102.9],[101.6,-102.2],[102.6,-101.7],[104.5,-102.4],[104.9,-103.2],[104.6,-104.0],[105.4,-104.4],[105.0,-105.5],[108.7,-106.8],[106.8,-112.3],[103.0,-110.9],[101.7,-114.5],[101.1,-114.3],[100.4,-116.4],[92.9,-114.6]]},{"h":10,"pts":[[142.1,14.6],[149.4,19.0],[154.6,10.5],[147.1,6.2],[144.6,10.4]]},{"h":10,"pts":[[129.8,-16.0],[128.9,-11.4],[133.7,-8.7],[132.0,-5.5],[135.6,-3.4],[140.7,-0.4],[142.6,-3.7],[144.7,-7.2],[134.7,-13.2]]},{"h":10,"pts":[[-87.5,-70.1],[-87.2,-70.2],[-82.8,-72.1],[-83.7,-77.5],[-85.5,-77.2],[-86.4,-81.5],[-93.1,-80.2],[-92.6,-77.2],[-90.9,-77.5],[-90.6,-76.2],[-89.9,-71.7]]},{"h":10,"pts":[[142.1,14.6],[136.3,24.4],[139.2,29.2],[142.0,33.8],[145.0,34.7],[156.3,29.4],[152.0,20.7],[151.9,20.5],[151.3,20.2],[149.4,19.0]]},{"h":10,"pts":[[100.4,-36.5],[105.7,-36.7],[109.3,-34.0],[113.1,-33.4],[114.4,-39.6],[106.5,-41.2],[99.6,-42.7],[98.1,-40.3]]},{"h":10,"pts":[[112.7,-31.5],[117.0,-28.4],[117.5,-30.3],[124.5,-28.8],[124.9,-30.4],[124.9,-30.5],[125.2,-31.8],[126.4,-37.0],[120.2,-38.3],[114.4,-39.6],[113.1,-33.4]]},{"h":10,"pts":[[148.9,-14.3],[140.1,-19.3],[138.6,-20.2],[134.7,-13.2],[144.7,-7.2],[146.7,-10.6]]},{"h":10,"pts":[[156.6,11.6],[159.5,13.1],[161.6,11.0],[166.3,6.2],[165.2,5.1],[159.6,11.1],[157.3,10.0],[156.5,11.6]]},{"h":10,"pts":[[-90.6,-76.2],[-90.9,-77.5],[-92.6,-77.2],[-92.4,-76.0]]},{"h":10,"pts":[[126.4,-37.0],[125.2,-31.8],[126.7,-31.4],[126.4,-30.1],[124.9,-30.5],[124.9,-30.4],[124.5,-28.8],[123.7,-25.0],[131.4,-23.2],[132.1,-26.7],[134.0,-35.3]]},{"h":10,"pts":[[149.4,19.0],[151.3,20.2],[156.6,11.6],[156.5,11.6],[154.6,10.5]]},{"h":10,"pts":[[86.9,-117.3],[88.5,-113.5],[92.5,-114.5],[91.6,-118.4]]},{"h":10,"pts":[[123.7,-83.3],[124.0,-83.6],[124.8,-84.7],[124.9,-85.8],[124.6,-86.8],[124.2,-87.4],[124.6,-87.7],[123.2,-93.1],[120.9,-92.5],[119.4,-92.1],[118.9,-93.8],[116.0,-93.1],[115.3,-93.5],[114.6,-93.4],[114.2,-93.3],[113.8,-92.6],[113.9,-92.1],[110.0,-91.2],[110.1,-90.2],[108.4,-89.9],[110.3,-80.5],[110.9,-80.7],[111.1,-80.4],[115.6,-81.3],[115.4,-81.5],[120.9,-82.7],[121.3,-83.2],[122.6,-83.0]]},{"h":10,"pts":[[109.9,-19.6],[116.7,-23.7],[112.5,-31.5],[110.8,-30.5],[105.5,-27.5]]},{"h":10,"pts":[[110.7,-63.4],[112.8,-58.9],[111.3,-58.1],[113.5,-53.3],[115.2,-53.9],[116.8,-50.4],[118.9,-51.3],[119.4,-50.4],[122.6,-51.7],[123.3,-50.2],[128.2,-52.2],[127.5,-53.9],[129.6,-54.9],[128.5,-57.6],[133.9,-59.8],[133.5,-61.0],[129.6,-70.9],[122.8,-68.2],[122.5,-68.7]]},{"h":10,"pts":[[156.8,-10.0],[162.8,-2.8],[167.4,-10.8],[170.7,-11.7],[167.2,-22.4],[163.3,-21.0],[160.2,-15.8]]},{"h":10,"pts":[[124.9,-30.5],[126.4,-30.1],[126.7,-31.4],[125.2,-31.8]]},{"h":10,"pts":[[109.9,-19.6],[114.0,-12.8],[122.3,-17.6],[122.1,-18.1],[122.5,-19.7],[121.4,-19.4],[118.3,-24.6],[116.7,-23.7]]},{"h":10,"pts":[[138.6,-20.2],[140.1,-19.3],[141.1,-21.5],[139.2,-22.7]]},{"h":10,"pts":[[118.9,-93.8],[119.4,-92.1],[120.9,-92.5],[120.5,-94.2]]},{"h":10,"pts":[[-103.8,-75.7],[-103.8,-84.7],[-106.3,-84.8],[-106.4,-87.4],[-110.5,-87.3],[-107.4,-77.7]]},{"h":10,"pts":[[149.2,-43.0],[153.0,-43.9],[157.2,-44.9],[154.6,-54.4],[154.5,-55.0],[140.9,-51.4],[141.5,-48.9],[142.1,-46.8],[144.1,-47.2],[144.6,-45.2],[145.5,-43.9],[145.9,-43.6],[147.3,-43.3],[148.8,-43.9]]},{"h":10,"pts":[[124.1,-14.6],[126.5,-10.4],[128.9,-11.4],[129.8,-16.0]]},{"h":10,"pts":[[17.4,-101.4],[21.4,-102.4],[18.9,-113.4],[30.5,-116.1],[31.0,-115.4],[36.2,-116.7],[36.9,-117.4],[44.6,-118.8],[44.9,-118.2],[50.7,-119.5],[50.8,-120.3],[66.7,-123.1],[64.1,-137.2],[57.4,-135.8],[57.2,-136.4],[53.4,-135.7],[53.4,-134.4],[40.1,-132.3],[39.9,-133.7],[35.7,-133.0],[36.0,-131.2],[22.6,-129.0],[22.6,-129.2],[21.9,-129.1],[21.6,-130.6],[24.0,-131.0],[23.1,-134.9],[15.2,-133.2],[15.9,-130.4],[14.3,-130.0],[14.1,-130.7],[11.9,-130.2],[12.0,-129.7],[6.8,-128.5],[6.6,-129.2],[-6.9,-126.1],[-6.9,-126.0],[-12.4,-124.6],[-11.5,-121.2],[-17.0,-119.8],[-18.3,-126.2],[-24.4,-125.3],[-27.1,-125.1],[-26.3,-121.0],[-21.7,-121.8],[-21.2,-119.2],[-27.3,-118.1],[-27.2,-116.8],[-25.0,-106.2],[-24.5,-104.4],[-3.5,-108.6],[-3.3,-107.2],[-2.4,-107.4],[-1.6,-105.7],[-1.0,-104.9],[0.4,-103.6],[2.2,-102.8],[4.1,-102.6],[5.1,-102.7],[6.0,-102.9],[7.7,-103.9],[9.0,-105.3],[9.5,-106.1],[10.1,-108.0],[10.0,-109.9],[10.5,-109.9],[10.3,-111.9],[14.8,-112.4]]},{"h":10,"pts":[[134.7,-57.9],[135.9,-58.3],[135.1,-60.3],[133.9,-59.8]]},{"h":10,"pts":[[141.8,-33.6],[140.3,-27.2],[146.6,-26.0],[143.9,-21.6],[142.2,-22.5],[141.4,-21.5],[141.1,-21.5],[140.1,-19.3],[148.9,-14.3],[151.9,-19.6],[156.9,-27.7],[155.7,-30.5],[147.7,-32.2]]},{"h":10,"pts":[[-110.5,-87.3],[-110.6,-87.6],[-115.2,-86.1],[-113.6,-81.1],[-107.4,-77.7]]},{"h":10,"pts":[[105.5,-27.5],[110.8,-30.5],[108.5,-34.2],[109.3,-34.0],[105.7,-36.7],[100.4,-36.5]]},{"h":10,"pts":[[-129.0,-52.1],[-128.6,-39.6],[-126.1,-33.7],[-119.9,-34.8],[-95.1,-48.9],[-94.8,-57.9],[-120.4,-72.3],[-120.6,-72.4]]},{"h":10,"pts":[[115.6,-9.7],[121.1,-0.1],[131.6,-6.2],[128.9,-11.4],[126.5,-10.4],[124.1,-14.6]]},{"h":10,"pts":[[-74.3,135.8],[-81.2,136.6],[-80.7,141.2],[-68.6,139.9],[-69.1,136.0],[-74.2,136.8]]},{"h":10,"pts":[[-91.5,14.9],[-92.7,17.4],[-90.8,18.4],[-89.7,15.8]]},{"h":10,"pts":[[3.8,85.4],[2.8,84.1],[2.4,84.4],[-1.8,79.6],[-1.9,76.2],[-40.8,81.7],[-39.3,93.4],[-31.6,92.3],[-15.0,89.7],[-8.6,88.8],[-5.7,92.6]]},{"h":10,"pts":[[103.5,31.5],[117.4,23.3],[116.3,21.5],[112.0,14.4],[106.2,5.0],[93.8,-16.0],[82.4,-9.0],[78.3,-6.4],[81.2,-2.4],[79.9,-1.6],[85.2,6.9],[86.4,6.1],[88.2,9.0],[89.7,8.0]]},{"h":10,"pts":[[-90.8,18.4],[-92.7,17.4],[-94.9,22.2],[-86.4,26.5],[-85.1,24.0],[-84.1,22.0],[-83.9,21.7]]},{"h":10,"pts":[[28.9,111.3],[22.1,102.7],[6.4,83.3],[3.8,85.4],[-5.7,92.6],[-6.7,93.4],[6.2,109.4],[-7.0,119.8],[-3.8,124.1],[-3.1,123.8],[2.5,130.4],[5.7,128.2],[6.3,128.9]]},{"h":10,"pts":[[-93.8,-1.3],[-98.0,6.6],[-98.8,8.2],[-90.3,12.4],[-89.0,9.6],[-85.8,3.2],[-89.7,1.0]]},{"h":10,"pts":[[-77.5,7.8],[-80.7,13.7],[-80.0,18.6],[-83.1,19.1],[-82.5,21.9],[-70.2,20.2],[-70.8,16.1],[-71.3,12.3],[-73.1,10.3]]},{"h":10,"pts":[[-132.6,18.8],[-123.0,23.6],[-122.2,22.6],[-119.4,24.0],[-120.0,25.2],[-109.7,30.3],[-104.3,19.4],[-114.5,14.3],[-118.0,21.3],[-120.3,20.1],[-118.3,17.5],[-118.8,17.1],[-116.7,13.1],[-121.4,10.8],[-120.9,10.0],[-126.5,7.2]]},{"h":10,"pts":[[-7.0,119.8],[6.2,109.4],[-6.7,93.4],[-20.0,103.6]]},{"h":10,"pts":[[-53.4,105.9],[-64.2,107.4],[-62.4,119.6],[-56.7,118.5],[-54.6,121.3],[-46.3,114.5]]},{"h":15,"pts":[[113.5,61.6],[100.3,43.4],[68.5,-0.5],[61.5,-10.0],[50.4,-18.6],[7.9,12.0],[15.0,22.0],[12.7,23.5],[27.6,42.2],[27.4,43.6],[27.4,45.3],[27.7,47.0],[29.0,49.6],[30.0,51.0],[31.1,52.0],[32.9,53.1],[35.0,53.8],[37.1,54.0],[39.0,53.8],[41.2,53.1],[69.5,93.3],[107.2,66.2]]},{"h":10,"pts":[[-37.7,162.7],[-14.8,145.4],[-36.4,118.8],[-48.6,128.6],[-58.7,136.9],[-37.7,162.6]]},{"h":10,"pts":[[117.4,23.3],[103.5,31.5],[89.7,8.0],[88.2,9.0],[86.4,6.1],[85.2,6.9],[79.9,-1.6],[81.2,-2.4],[78.3,-6.4],[68.5,-0.5],[100.3,43.4],[113.5,61.6],[118.3,58.3],[129.3,49.8],[130.1,48.3],[130.7,46.7],[131.2,44.1],[131.3,43.2],[131.1,41.5],[130.7,39.8],[130.4,39.0],[129.7,37.4],[128.1,35.3],[126.8,34.1],[122.0,28.6]]},{"h":10,"pts":[[-111.6,89.9],[-112.0,87.7],[-126.4,90.0],[-119.5,134.4],[-67.4,126.2],[-69.8,108.6],[-74.1,109.3],[-107.4,114.5],[-111.0,93.6]]},{"h":10,"pts":[[-92.8,38.9],[-84.0,43.4],[-79.7,35.6],[-78.6,33.7],[-78.9,33.2],[-77.9,31.7],[-80.2,30.7],[-80.0,29.8],[-80.0,29.4],[-81.1,26.0],[-85.1,24.0],[-86.4,26.5],[-83.7,27.8],[-83.2,30.0],[-84.3,29.5],[-84.9,30.5],[-87.7,29.0]]},{"h":10,"pts":[[-145.7,30.1],[-149.0,37.2],[-117.5,52.0],[-95.3,62.3],[-96.4,64.7],[-91.7,66.9],[-90.2,66.7],[-86.4,58.8],[-86.9,57.4],[-99.5,51.5],[-97.7,47.6],[-110.2,41.7],[-110.7,42.7],[-117.5,39.4],[-118.8,42.7],[-123.2,40.7],[-121.9,37.9],[-144.5,27.4]]},{"h":10,"pts":[[28.9,111.3],[36.2,105.7],[39.2,103.4],[32.0,94.9],[31.4,95.3],[22.1,102.7]]},{"h":10,"pts":[[-113.9,7.7],[-110.3,0.7],[-105.7,-8.0],[-116.9,-14.3],[-121.8,-17.1],[-127.0,-17.0],[-129.1,-15.8],[-131.0,-14.6],[-127.6,-6.9],[-125.4,-2.2],[-127.0,0.3]]},{"h":10,"pts":[[-98.8,8.2],[-100.1,10.6],[-94.9,13.4],[-96.0,16.0],[-92.7,17.4],[-91.5,14.9],[-90.3,12.4]]},{"h":10,"pts":[[46.0,87.7],[52.0,80.8],[43.8,73.3],[45.4,71.6],[40.6,67.6],[33.3,76.1]]},{"h":10,"pts":[[-130.6,-1.0],[-127.6,-6.9],[-131.0,-14.6],[-142.5,-7.8],[-137.4,-4.9]]},{"h":10,"pts":[[-36.4,118.8],[-42.4,111.5],[-54.6,121.3],[-48.6,128.6]]},{"h":10,"pts":[[-117.5,52.0],[-118.6,54.4],[-96.4,64.7],[-95.3,62.3]]},{"h":10,"pts":[[-70.2,20.2],[-82.5,21.9],[-84.1,22.0],[-85.1,24.0],[-81.1,26.0],[-79.1,25.4],[-78.3,29.2],[-80.0,29.4],[-80.0,29.8],[-80.2,30.7],[-77.9,31.7],[-68.9,30.4]]},{"h":10,"pts":[[-85.8,3.2],[-89.0,9.6],[-80.7,13.7],[-77.5,7.8],[-81.5,5.6]]},{"h":10,"pts":[[-68.9,30.4],[-77.9,31.7],[-77.9,33.4],[-76.9,34.7],[-75.1,34.7],[-74.7,37.0],[-76.4,37.1],[-79.7,35.6],[-84.0,43.4],[-69.4,50.8],[-66.4,48.5],[-67.6,39.8]]},{"h":10,"pts":[[-109.7,30.3],[-101.9,34.3],[-96.2,24.9],[-96.2,24.8],[-104.8,20.4]]},{"h":10,"pts":[[-64.9,71.2],[-81.0,73.4],[-80.4,77.1],[-79.3,76.9],[-77.8,86.1],[-76.6,93.5],[-75.9,97.4],[-61.4,95.0]]},{"h":10,"pts":[[-98.0,6.6],[-93.8,-1.3],[-94.4,-0.4],[-94.9,-0.7],[-95.5,-0.9],[-94.9,-2.0],[-104.5,-7.4],[-105.2,-6.0],[-105.8,-6.3],[-106.4,-6.6],[-110.3,0.7]]},{"h":10,"pts":[[-101.9,34.3],[-92.8,38.9],[-87.7,29.0],[-96.2,24.9]]},{"h":10,"pts":[[11.3,79.6],[6.5,83.3],[22.1,102.7],[31.4,95.3],[20.3,81.8],[17.5,79.5],[13.7,82.4]]},{"h":10,"pts":[[115.6,-9.7],[114.0,-12.8],[122.3,-17.6],[124.1,-14.6]]}],"streets":[{"name":"Rue des Fauvettes","w":6,"pts":[[-137.8,132.6],[-142.3,135.9],[-145.6,143.0],[-152.1,165.6],[-156.8,181.3],[-157.7,186.7],[-157.4,191.4],[-156.5,195.5],[-153.7,198.5],[-143.9,206.5],[-134.2,216.0],[-130.2,224.8],[-126.9,231.0],[-126.2,232.3],[-121.5,240.6]]},{"name":"Rocade de Cannes - Avenue des Anciens Combattants en Afrique du Nord","w":9,"pts":[[71.0,98.8],[62.2,105.6],[-25.0,176.2],[-64.9,209.5],[-106.0,242.3],[-107.6,243.7],[-119.4,253.6]]},{"name":"Rue Félix Pille","w":6,"pts":[[-51.3,-210.1],[-52.4,-205.6],[-58.9,-179.3],[-61.0,-172.1]]},{"name":"Rue du Lac","w":6,"pts":[[-7.3,-197.9],[-10.9,-193.3],[-61.0,-172.1],[-71.0,-168.7],[-82.4,-169.4],[-92.0,-172.4],[-158.6,-210.2],[-215.9,-240.8],[-221.1,-243.5]]},{"name":"Rue Guy de Maupassant","w":6,"pts":[[-211.7,-182.6],[-206.7,-181.1],[-203.4,-180.1],[-124.1,-135.6],[-103.6,-129.3],[-86.5,-126.9],[-35.8,-127.2],[-10.1,-130.8],[25.0,-139.1],[30.5,-141.3],[33.0,-144.2]]},{"name":"Boulevard du Moulin","w":6,"pts":[[-233.1,-303.6],[-223.1,-253.6],[-221.1,-243.5],[-211.7,-182.6],[-205.4,-134.4],[-198.5,-124.8],[-188.8,-117.1],[-90.3,-63.0],[-86.9,-61.1],[-82.7,-58.9]]},{"name":"Place Stanislas","w":6,"pts":[[-80.7,-60.8],[-82.7,-58.9],[-84.1,-56.6],[-84.7,-54.1],[-84.7,-51.5],[-84.0,-48.9],[-82.3,-46.2],[-79.9,-44.2],[-76.9,-43.0],[-73.7,-42.9],[-70.4,-43.8],[-67.6,-45.9],[-65.6,-48.7],[-64.8,-51.9],[-65.0,-55.2],[-66.4,-58.3],[-68.7,-60.7],[-71.6,-62.3],[-74.9,-62.8],[-78.2,-62.2],[-80.7,-60.8]]},{"name":"Boulevard Guynemer","w":6,"pts":[[-65.6,-48.7],[-60.8,-47.7],[-54.7,-47.7],[32.2,-61.1],[37.4,-61.3],[42.9,-60.7],[80.9,-52.0],[89.5,-50.0],[99.4,-47.8],[164.7,-33.7],[169.5,-34.8],[216.4,-47.5],[220.8,-48.7],[256.6,-57.8],[265.0,-59.9]]},{"name":"Rue Louis Pastour","w":6,"pts":[[89.5,-50.0],[90.2,-44.0],[97.7,-30.1],[124.6,19.2],[128.3,25.6]]},{"name":"Rue Roland Garros","w":6,"pts":[[128.3,25.6],[134.5,17.5],[161.6,-28.4],[163.1,-30.9],[164.7,-33.7]]},{"name":"Rue de la Marne","w":6,"pts":[[129.1,-75.4],[97.6,-59.4],[94.1,-56.1],[91.3,-53.3],[89.5,-50.0]]},{"name":"Rue Pierre Graglia","w":6,"pts":[[216.4,-47.5],[214.9,-52.7],[202.8,-95.5],[184.3,-90.3],[129.1,-75.4]]},{"name":"Rue des Suisses","w":6,"pts":[[-73.7,-42.9],[-72.6,-33.7],[-67.7,7.0],[-61.1,49.8],[-60.3,58.5]]},{"name":"Boulevard Vallombrosa","w":6,"pts":[[-241.1,60.3],[-236.1,55.4],[-229.6,48.6],[-187.9,13.8],[-177.8,6.5],[-173.1,3.5]]},{"name":"Rue Lalanne","w":6,"pts":[[-125.0,-24.4],[-119.1,-21.2],[-73.1,3.3],[-67.7,7.0]]},{"name":"Rue du Pont Romain","w":6,"pts":[[-60.3,58.5],[-66.3,56.8],[-70.3,55.6],[-160.0,12.3],[-167.5,7.4],[-169.9,5.8],[-173.1,3.5],[-185.1,-3.9],[-199.5,-11.9],[-208.3,-17.1],[-216.3,-24.3],[-225.5,-35.6],[-230.5,-41.4]]},{"name":"Rue des Suisses","w":6,"pts":[[2.7,146.4],[15.6,161.2]]},{"name":"Rue des Suisses","w":6,"pts":[[15.6,161.2],[18.1,164.1]]},{"name":"Rue Docteur Pierre Gazagnaire","w":6,"pts":[[237.0,207.2],[231.8,199.4],[222.1,183.2],[208.9,161.5],[206.1,156.7],[193.8,136.6],[187.7,126.7],[184.8,121.8],[173.3,102.8],[155.6,71.2],[152.7,66.0]]},{"name":"Avenue de Grasse","w":9,"pts":[[165.7,-221.1],[157.2,-212.5],[150.3,-205.4],[134.0,-188.5],[119.8,-173.8],[107.6,-161.7],[103.6,-159.2],[93.8,-152.8],[84.3,-148.2],[75.8,-144.9],[63.0,-141.9],[50.6,-140.6],[40.4,-141.4],[33.0,-144.2],[23.9,-150.4],[19.4,-155.3],[14.4,-163.9],[4.3,-186.8],[-0.8,-193.0],[-7.3,-197.9],[-15.3,-201.3],[-18.8,-202.2],[-42.3,-208.4],[-51.3,-210.1],[-62.2,-213.3],[-70.3,-216.8],[-75.5,-219.9],[-81.0,-227.4],[-85.1,-236.3],[-90.3,-258.1],[-96.0,-282.1],[-96.7,-285.8],[-102.9,-319.9],[-105.9,-328.7],[-110.8,-336.0],[-116.4,-341.1],[-125.0,-345.3],[-144.7,-352.7],[-154.7,-357.3],[-161.0,-362.7],[-164.3,-372.1],[-162.7,-384.3],[-159.1,-423.7],[-157.0,-440.9],[-155.1,-455.2],[-154.1,-462.1]]},{"name":"Boulevard Victor Tuby","w":6,"pts":[[152.7,66.0],[155.3,64.7],[187.9,48.3],[228.4,32.5],[244.9,29.6],[290.5,18.3],[295.3,17.1],[301.2,15.1]]},{"name":"Boulevard Victor Tuby","w":6,"pts":[[-29.7,206.0],[-28.6,199.4],[1.9,174.2],[11.7,168.1],[18.1,164.1]]},{"name":"Rue des Orangers","w":6,"pts":[[-44.8,180.6],[-58.5,149.0],[-63.3,128.5]]},{"name":"Place des Orangers","w":6,"pts":[[-46.7,99.6],[-56.2,101.1],[-67.6,102.5],[-74.9,103.8]]},{"name":"Rue Docteur Budin","w":6,"pts":[[293.4,-13.6],[281.8,-4.7],[206.1,16.7],[153.9,35.9]]},{"name":"Rue Forville","w":6,"pts":[[52.4,135.2],[100.3,131.5]]},{"name":"Boulevard Vallombrosa","w":6,"pts":[[-173.1,3.5],[-166.5,-0.6],[-125.0,-24.4],[-91.9,-44.2],[-87.3,-47.0],[-84.0,-48.9]]},{"name":"Rue des Orangers","w":6,"pts":[[-63.3,128.5],[-66.8,107.1],[-67.6,102.5]]},{"name":"Boulevard Victor Tuby","w":6,"pts":[[18.1,164.1],[21.8,161.0],[52.4,135.2],[61.2,127.5],[64.8,125.6],[67.9,124.9],[72.3,124.2],[76.9,124.2],[80.8,123.4],[84.3,121.9],[87.8,118.5],[100.6,101.7],[105.4,95.8],[111.0,90.7],[116.8,86.9],[125.5,81.8],[146.0,69.4],[152.7,66.0]]},{"name":"","w":6,"pts":[[72.3,124.2],[71.0,115.1],[67.6,111.0],[62.2,105.6]]},{"name":"Place des Orangers","w":6,"pts":[[-74.9,103.8],[-81.8,105.1]]},{"name":"Place des Orangers","w":6,"pts":[[-81.8,105.1],[-98.3,107.5],[-99.7,97.6],[-83.3,95.2],[-81.8,105.1]]},{"name":"Rue Louis Pastour","w":6,"pts":[[144.7,41.0],[135.2,35.2]]},{"name":"Rue Forville","w":6,"pts":[[184.8,121.8],[179.2,125.2],[156.5,138.6],[155.7,139.4],[151.7,142.9],[149.5,146.3],[137.2,156.5],[127.5,160.1],[114.0,151.2],[107.1,146.0],[100.3,131.5],[102.1,114.9],[100.6,101.7]]},{"name":"Rocade de Cannes - Avenue des Anciens Combattants en Afrique du Nord","w":9,"pts":[[75.5,104.6],[86.8,96.1],[108.8,79.7],[119.2,72.5],[129.3,66.3],[138.3,60.8],[140.8,59.5],[144.8,57.2],[154.7,52.1],[167.6,45.7],[181.7,39.6],[192.1,35.3]]},{"name":"Rocade de Cannes - Avenue des Anciens Combattants en Afrique du Nord","w":9,"pts":[[190.3,28.6],[186.5,30.1],[173.9,35.3],[159.4,41.6],[151.9,44.9]]},{"name":"Rue des Suisses","w":6,"pts":[[-60.3,58.5],[-57.3,72.2],[-54.0,86.2],[-46.7,99.6],[-38.6,104.6],[-31.0,109.9],[-24.1,115.9],[-16.6,123.4],[-3.6,138.7],[0.8,144.1],[2.7,146.4]]},{"name":"Rue de la Marne","w":6,"pts":[[134.9,-99.0],[142.1,-128.0],[148.0,-147.4],[148.5,-149.3],[167.0,-210.8],[165.7,-221.1]]},{"name":"Rocade de Cannes - Avenue des Anciens Combattants en Afrique du Nord","w":9,"pts":[[151.9,44.9],[140.1,50.7],[134.6,54.0],[117.9,64.7],[103.1,74.8],[71.0,98.8]]},{"name":"Rue Louis Pastour","w":6,"pts":[[135.2,35.2],[136.2,41.0],[137.2,44.6]]},{"name":"Rue Louis Pastour","w":6,"pts":[[128.3,25.6],[130.0,28.0],[135.2,35.2]]},{"name":"Rue des Fauvettes","w":6,"pts":[[-63.3,128.5],[-67.2,129.2],[-99.8,134.4],[-114.5,137.9],[-121.9,139.9],[-126.4,137.9],[-129.3,135.0],[-133.1,132.6],[-137.8,132.6]]},{"name":"Rue Louis Pastour","w":6,"pts":[[140.1,50.7],[144.8,57.2]]},{"name":"Rocade de Cannes - Avenue des Anciens Combattants en Afrique du Nord","w":9,"pts":[[-116.1,258.5],[-109.5,253.6],[-104.5,249.9],[-100.9,247.2],[-57.6,213.2],[-24.5,185.9],[54.7,121.8],[67.6,111.0],[75.5,104.6]]},{"name":"Rue Louis Pastour","w":6,"pts":[[137.2,44.6],[140.1,50.7]]},{"name":"Rue Louis Pastour","w":6,"pts":[[151.9,44.9],[144.7,41.0]]},{"name":"Rocade de Cannes - Avenue des Anciens Combattants en Afrique du Nord","w":9,"pts":[[192.1,35.3],[216.3,26.4],[231.4,21.7],[247.9,17.2],[264.6,12.8],[288.2,7.2],[291.2,6.5],[298.3,4.8]]},{"name":"Rocade de Cannes - Avenue des Anciens Combattants en Afrique du Nord","w":9,"pts":[[296.3,-2.7],[288.8,-0.8],[257.2,7.2],[239.0,12.1],[223.5,16.8],[207.6,22.1],[190.3,28.6]]}]};
+/* ---------- Rendu ---------- */
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.5, 4000);
+const col = h => new THREE.Color(h).convertSRGBToLinear();
+
+/* ---------- Matériaux ---------- */
+function mat(hex, o){ return new THREE.MeshStandardMaterial(Object.assign({color:col(hex), roughness:.9, metalness:0}, o||{})); }
+const MAT = {
+  ochre: mat('#D9B57E', {roughness:.95}),          // enduit ocre du bâtiment historique
+  ochreLight: mat('#E6CBA0', {roughness:.95}),
+  stone: mat('#F0E6CF', {roughness:.85}),          // pierre de taille : chaînages, corniches, encadrements
+  plinth: mat('#B9A784', {roughness:.95}),
+  tile: mat('#B4573B', {roughness:.92, flatShading:true}), // tuiles creuses
+  tileDark: mat('#9A4A31', {roughness:.92, flatShading:true}),
+  zinc: mat('#8E9AA3', {roughness:.6, metalness:.3, flatShading:true}),
+  glass: new THREE.MeshStandardMaterial({color:col('#3E5A70'), roughness:.25, metalness:.35, emissive:col('#F2C078'), emissiveIntensity:0}),
+  glassModern: new THREE.MeshStandardMaterial({color:col('#5E86A0'), roughness:.2, metalness:.45, emissive:col('#F2C078'), emissiveIntensity:0}),
+  wood: mat('#8A5A3A', {roughness:.8}),
+  concrete: mat('#E4DED2', {roughness:.95}),
+  white: mat('#F3F0E8', {roughness:.9}),
+  trunk: mat('#6B5340', {roughness:1}),
+  palmTrunk: mat('#8C7358', {roughness:1}),
+  leaf: mat('#5E8A3C', {roughness:.95, flatShading:true}),
+  leafDark: mat('#446B2E', {roughness:.95, flatShading:true}),
+  palmLeaf: mat('#4F8A3A', {roughness:.9, side:THREE.DoubleSide, flatShading:true}),
+  pine: mat('#3E6B3A', {roughness:.95, flatShading:true}),
+  cypress: mat('#2F5A33', {roughness:.95, flatShading:true}),
+  gravel: mat('#D6C6A3', {roughness:1}),
+  lawn: mat('#8AA65C', {roughness:1}),
+  asphalt: mat('#4D4F52', {roughness:1}),
+  sidewalk: mat('#C9C2B4', {roughness:1}),
+  ground: mat('#CFC4AE', {roughness:1}),
+  neighbour: mat('#D8D0C2', {roughness:1}),
+  neighbourRoof: mat('#B8A38A', {roughness:1}),
+  sea: new THREE.MeshStandardMaterial({color:col('#2E6F9F'), roughness:.35, metalness:.1}),
+  hill: mat('#8F9E68', {roughness:1, flatShading:true}),
+  court: mat('#3C7F52', {roughness:1}),
+  courtLine: mat('#F4F1E6', {roughness:1}),
+  bell: mat('#7C6A3E', {roughness:.5, metalness:.6}),
+  dark: mat('#2A2F35', {roughness:.9}),
+};
+
+/* ---------- Géométries utilitaires ---------- */
+const G = { box: new THREE.BoxGeometry(1,1,1), cyl: new THREE.CylinderGeometry(1,1,1,14), sph: new THREE.SphereGeometry(1,10,8) };
+const pickables = [];   // meshes cliquables -> userData.bid
+function tag(mesh, bid){ if (bid){ mesh.userData.bid = bid; pickables.push(mesh);} return mesh; }
+function box(parent, w,h,d, material, x,y,z, bid){
+  const m = new THREE.Mesh(G.box, material); m.scale.set(w,h,d); m.position.set(x, y+h/2, z);
+  m.castShadow = true; m.receiveShadow = true; parent.add(m); return tag(m,bid);
+}
+function cyl(parent, r,h, material, x,y,z, rTop){
+  const m = new THREE.Mesh(rTop===undefined?G.cyl:new THREE.CylinderGeometry(rTop,r,1,12), material);
+  m.scale.set(rTop===undefined?r:1, h, rTop===undefined?r:1); m.position.set(x, y+h/2, z);
+  m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
+}
+// Toit à croupes (ou pavillon si carré, ou pignon si gable=true) : emprise w×d centrée, égout à y=0
+function hipRoof(w,d,h,ov,gable){
+  ov = ov==null?.7:ov;
+  const hw=w/2+ov, hd=d/2+ov, alongX = w>=d;
+  let rh = alongX ? (w-d)/2 : (d-w)/2; if (gable) rh = alongX?hw:hd;
+  const c0=[-hw,0,-hd], c1=[hw,0,-hd], c2=[hw,0,hd], c3=[-hw,0,hd];
+  const r1 = alongX?[-rh,h,0]:[0,h,-rh], r2 = alongX?[rh,h,0]:[0,h,rh];
+  const tris = alongX
+    ? [[c0,c1,r2],[c0,r2,r1],[c3,c2,r2],[c3,r2,r1],[c0,c3,r1],[c1,c2,r2]]
+    : [[c0,c3,r2],[c0,r2,r1],[c1,c2,r2],[c1,r2,r1],[c0,c1,r1],[c3,c2,r2]];
+  const pos=[]; const ctr=new THREE.Vector3(0,h/3,0);
+  const a=new THREE.Vector3(), b=new THREE.Vector3(), c=new THREE.Vector3(), n=new THREE.Vector3(), m=new THREE.Vector3();
+  for (const t of tris){
+    a.fromArray(t[0]); b.fromArray(t[1]); c.fromArray(t[2]);
+    n.copy(b).sub(a).cross(m.copy(c).sub(a)); if (n.lengthSq()<1e-6) continue;
+    m.copy(a).add(b).add(c).divideScalar(3).sub(ctr);
+    if (n.dot(m)<0) pos.push(...t[0],...t[2],...t[1]); else pos.push(...t[0],...t[1],...t[2]);
+  }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3)); g.computeVertexNormals(); return g;
+}
+function roof(parent, w,d,h, x,y,z, material, ov, gable, ry){
+  const m=new THREE.Mesh(hipRoof(w,d,h,ov,gable), material||MAT.tile); m.position.set(x,y,z); if(ry) m.rotation.y=ry;
+  m.castShadow=true; m.receiveShadow=true; parent.add(m);
+  const o=(ov==null?.7:ov); const f=box(parent, w+2*o, .3, d+2*o, MAT.stone, x, y-.3, z); if(ry) f.rotation.y=ry; // planche d'égout / génoise
+  return m;
+}
+// Extrusion d'une emprise polygonale (points [x,z]) en volume vertical
+function prism(parent, pts, h, material, y, bid){
+  const sh=new THREE.Shape(); pts.forEach((p,i)=> i?sh.lineTo(p[0],-p[1]):sh.moveTo(p[0],-p[1]));
+  const g=new THREE.ExtrudeGeometry(sh,{depth:h,bevelEnabled:false}); g.rotateX(-Math.PI/2);
+  const m=new THREE.Mesh(g,material); m.position.y=y||0; m.castShadow=true; m.receiveShadow=true; parent.add(m); return tag(m,bid);
+}
+function flat(parent, pts, material, y){
+  const sh=new THREE.Shape(); pts.forEach((p,i)=> i?sh.lineTo(p[0],-p[1]):sh.moveTo(p[0],-p[1]));
+  const g=new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI/2);
+  const m=new THREE.Mesh(g,material); m.position.y=y||0; m.receiveShadow=true; parent.add(m); return m;
+}
+// Ruban de rue (polyligne en [x,z], largeur w)
+function ribbon(parent, pts, w, material, y){
+  const L=[], R=[]; const n=pts.length;
+  for (let i=0;i<n;i++){
+    const p=pts[i], a=pts[Math.max(0,i-1)], b=pts[Math.min(n-1,i+1)];
+    let dx=b[0]-a[0], dz=b[1]-a[1]; const len=Math.hypot(dx,dz)||1; dx/=len; dz/=len;
+    L.push([p[0]-dz*w/2, p[1]+dx*w/2]); R.push([p[0]+dz*w/2, p[1]-dx*w/2]);
+  }
+  return flat(parent, L.concat(R.reverse()), material, y);
+}
+
+/* ---------- Fenêtres en arc (instanciées) ---------- */
+function archShape(w,h,kind,inset){
+  const s=new THREE.Shape(); const hw=w/2-(inset||0), hh=h-(inset||0), y0=inset||0;
+  if (kind==='round'){ s.moveTo(-hw,y0); s.lineTo(hw,y0); s.lineTo(hw,hh-hw); s.absarc(0,hh-hw,hw,0,Math.PI,false); s.lineTo(-hw,y0); }
+  else if (kind==='seg'){ const r=.32; s.moveTo(-hw,y0); s.lineTo(hw,y0); s.lineTo(hw,hh-r); s.quadraticCurveTo(0,hh+r,-hw,hh-r); s.lineTo(-hw,y0); }
+  else { s.moveTo(-hw,y0); s.lineTo(hw,y0); s.lineTo(hw,hh); s.lineTo(-hw,hh); s.lineTo(-hw,y0); }
+  return s;
+}
+const WIN = {}; // kind -> {frameGeo, glassGeo, list:[]}
+function winKind(kind,w,h,group){
+  const key=kind+w+'x'+h+(group?group.uuid:''); if (WIN[key]) return WIN[key];
+  const outer=archShape(w+.34,h+.17,kind,0); outer.holes.push(archShape(w+.34,h+.17,kind,.17));
+  const frameGeo=new THREE.ExtrudeGeometry(outer,{depth:.14,bevelEnabled:false});
+  const glassGeo=new THREE.ExtrudeGeometry(archShape(w,h,kind,0),{depth:.3,bevelEnabled:false}); glassGeo.translate(0,0,-.28);
+  return WIN[key]={frameGeo,glassGeo,list:[],glass:kind==='rect'?MAT.glassModern:MAT.glass};
+}
+// place n fenêtres réparties sur une façade de longueur len, centrée en (cx,cz), normale = rotation ry
+function windows(kind,w,h, cx,cy,cz, ry, len, n, group){
+  const k=winKind(kind,w,h,group); const tx=Math.cos(ry), tz=-Math.sin(ry);
+  for (let i=0;i<n;i++){ const t=(i+.5)/n-.5; k.list.push({x:cx+tx*t*len, y:cy, z:cz+tz*t*len, ry, group}); }
+}
+function buildWindows(){
+  const q=new THREE.Quaternion(), p=new THREE.Vector3(), s=new THREE.Vector3(1,1,1), m=new THREE.Matrix4(), axis=new THREE.Vector3(0,1,0);
+  for (const key in WIN){
+    const k=WIN[key]; if(!k.list.length) continue;
+    const f=new THREE.InstancedMesh(k.frameGeo, MAT.stone, k.list.length), g=new THREE.InstancedMesh(k.glassGeo, k.glass, k.list.length);
+    k.list.forEach((w,i)=>{ q.setFromAxisAngle(axis,w.ry); p.set(w.x,w.y,w.z); m.compose(p,q,s); f.setMatrixAt(i,m); g.setMatrixAt(i,m); });
+    f.castShadow=true; f.receiveShadow=true; g.receiveShadow=true;
+    const parent = k.list[0].group || scene; parent.add(f); parent.add(g);
+  }
+}
+/* ---------- Registre des bâtiments (fiche + étiquettes) ---------- */
+const B = {};   // id -> {name, sub, year, desc, anchor:Vector3, group?}
+function reg(id, name, sub, year, desc, u,y,v, group){ B[id]={id,name,sub,year,desc,anchor:new THREE.Vector3(u,y,v),group}; }
+
+/* ---------- Bâtiment historique « Chaminade » + chapelle ---------- */
+const hist = new THREE.Group(); hist.position.set(2,0,-37); hist.rotation.y = 0.06; scene.add(hist);
+const LVL=[1.3,5.7,10.0];  // hauteur du bas des fenêtres par niveau
+function body(u,v,w,d,H,bid,opts){
+  opts=opts||{};
+  box(hist, w+.3,.8,d+.3, MAT.plinth, u,0,v, bid);
+  box(hist, w,H-.8,d, opts.mat||MAT.ochre, u,.8,v, bid);
+  box(hist, w+.3,.2,d+.3, MAT.stone, u,5.0,v, bid); box(hist, w+.3,.2,d+.3, MAT.stone, u,9.3,v, bid);
+  box(hist, w+.6,.55,d+.6, MAT.stone, u,H-.55,v, bid);  // corniche en saillie
+  const q=.6; [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(s=> box(hist, q,H-.8,q, MAT.stone, u+s[0]*(w/2-q/2+.08),.8,v+s[1]*(d/2-q/2+.08), bid)); // chaînes d'angle
+}
+// niveaux de fenêtres sur une façade : kinds = [rdc, étage, étage]
+function facade(cu,cv,ry,len,n,bid,skipGround){
+  windows('round',1.5,3.2, cu,LVL[0],cv, ry,len, skipGround?0:n, hist);
+  windows('seg',1.4,2.5, cu,LVL[1],cv, ry,len,n, hist);
+  windows('seg',1.4,2.5, cu,LVL[2],cv, ry,len,n, hist);
+}
+(function buildHistoric(){
+  const H=13.9, HP=14.8;
+  // Corps central (1870)
+  body(-10,-3, 28,16, H, 'chaminade');
+  roof(hist, 28,16,4.6, -10,H,-3);
+  facade(-10,-11.02,Math.PI, 28,7,'chaminade');           // façade nord (bd Guynemer)
+  facade(-10,5.02,0, 10,3,'chaminade');                    // façade sud en retrait, entre les avant-corps
+  facade(-24.02,-7,-Math.PI/2, 8,2,'chaminade');           // pignon ouest (partie libre)
+  // Avant-corps sud, toits en pavillon
+  [-19.5,-.5].forEach(u=>{
+    body(u,3.5, 9,9, HP, 'chaminade');
+    roof(hist, 9,9,5.6, u,HP,3.5, MAT.tileDark);
+    facade(u,8.02,0, 9,2,'chaminade');
+    facade(u-4.52,6.5,-Math.PI/2, 3,1,'chaminade'); facade(u+4.52,6.5,Math.PI/2, 3,1,'chaminade');
+    box(hist, .9,2.6,.9, MAT.stone, u+2.6,HP+4.4,3.5); box(hist,.9,2.6,.9, MAT.stone, u-2.6,HP+4.4,3.5); // cheminées
+  });
+  // Porche d'entrée sud (colonnes composites + fronton)
+  const pu=-10, pv=6.2;
+  box(hist, 6.4,.5,3.2, MAT.stone, pu,0,pv);
+  [-2.4,-.8,.8,2.4].forEach(dx=>{ cyl(hist,.28,4.0,MAT.stone, pu+dx,.5,pv+1.1); box(hist,.7,.35,.7,MAT.stone, pu+dx,4.5,pv+1.1); });
+  box(hist, 6.4,.6,3.2, MAT.stone, pu,4.85,pv);
+  const ped=new THREE.Mesh(hipRoof(6.4,3.2,1.3,.2,true), MAT.stone); ped.position.set(pu,5.45,pv); ped.castShadow=true; hist.add(ped);
+  windows('round',2.2,3.6, pu,.5,5.02, 0,1,1,hist);       // porte cochère
+  // Aile est (1885) et pavillon d'angle
+  body(27.5,0, 47,12, H, 'aileEst');
+  roof(hist, 47,12,4.2, 27.5,H,0);
+  facade(23,6.02,0, 38,11,'aileEst'); facade(23,-6.02,Math.PI, 38,11,'aileEst');
+  body(46.5,0, 9,14, HP, 'aileEst');
+  roof(hist, 9,14,5.4, 46.5,HP,0, MAT.tileDark);
+  facade(46.5,7.02,0, 9,2,'aileEst'); facade(46.5,-7.02,Math.PI, 9,2,'aileEst'); facade(51.02,0,Math.PI/2, 14,3,'aileEst');
+  [10,20,30,40].forEach(u=> box(hist,.9,2.4,.9,MAT.stone, u,H+3.6,0));
+  // Chapelle (1882) : nef à l'étage, chœur polygonal à l'ouest, contreforts, transept à triplets
+  const CH=12.4;
+  box(hist, 22.3,.8,12.3, MAT.plinth, -35,0,3, 'chapelle');
+  box(hist, 22,CH-.8,12, MAT.ochreLight, -35,.8,3, 'chapelle');
+  box(hist, 22.3,.25,12.3, MAT.stone, -35,4.6,3, 'chapelle');
+  box(hist, 22.6,.5,12.6, MAT.stone, -35,CH-.5,3, 'chapelle');
+  roof(hist, 22,12,5.8, -35,CH,3, MAT.tile, .6, true);
+  [-44,-40,-36,-32,-28].forEach(u=>{ box(hist,.9,9.5,1.3,MAT.stone,u,.8,9.5,'chapelle'); box(hist,.9,9.5,1.3,MAT.stone,u,.8,-3.5,'chapelle'); });
+  [-42,-38,-34,-30].forEach(u=>{ windows('round',1.4,4.6, u,6.4,9.02, 0,1,1,hist); windows('round',1.4,4.6, u,6.4,-3.02, Math.PI,1,1,hist); });
+  windows('seg',1.2,2.2, -35,1.4,9.02, 0,20,5,hist); windows('seg',1.2,2.2, -35,1.4,-3.02, Math.PI,20,5,hist);
+  // chœur : demi-décagone
+  const apse=new THREE.Mesh(new THREE.CylinderGeometry(6,6,CH,10,1,false,Math.PI,Math.PI), MAT.ochreLight); apse.position.set(-46,CH/2,3); apse.castShadow=apse.receiveShadow=true; tag(apse,'chapelle'); hist.add(apse);
+  const apseRoof=new THREE.Mesh(new THREE.ConeGeometry(6.6,4.2,10,1,false,Math.PI,Math.PI), MAT.tile); apseRoof.position.set(-46,CH+2.1,3); apseRoof.castShadow=true; hist.add(apseRoof);
+  const apseRing=new THREE.Mesh(new THREE.CylinderGeometry(6.4,6.4,.5,10,1,false,Math.PI,Math.PI), MAT.stone); apseRing.position.set(-46,CH-.25,3); hist.add(apseRing);
+  for (let i=0;i<5;i++){ const a=Math.PI*(i+.5)/5; const x=-46-Math.sin(a)*5.75, z=3-Math.cos(a)*5.75; // fenêtres du chœur
+    windows('round',1.1,4.2, x,6.6,z, Math.atan2(-Math.sin(a),-Math.cos(a)),1,1,hist); }
+  // transept est avec triplets et rosace
+  box(hist, 6,CH+1.2,17, MAT.ochreLight, -27,0,3, 'chapelle');
+  box(hist, 6.4,.5,17.4, MAT.stone, -27,CH+.7,3, 'chapelle');
+  roof(hist, 6,17,3.6, -27,CH+1.2,3, MAT.tile, .5, false, 0);
+  windows('round',1.0,3.6, -27,5.8,11.52, 0,3.6,3,hist); windows('round',1.0,3.6, -27,5.8,-5.52, Math.PI,3.6,3,hist);
+  [11.55,-5.55].forEach(v=>{ const ring=new THREE.Mesh(new THREE.TorusGeometry(1.3,.22,8,20), MAT.stone); ring.position.set(-27,11,v); hist.add(ring);
+    const disc=new THREE.Mesh(new THREE.CircleGeometry(1.15,20), MAT.glass); disc.position.set(-27,11,v+(v>0?-.05:.05)); if(v<0) disc.rotation.y=Math.PI; hist.add(disc); });
+  // clocher-arcade sur le faîte, cloche et croix
+  const bu=-31, by=CH+5.8;
+  box(hist, 2.6,3.4,1.0, MAT.stone, bu,by,3); box(hist, .4,2.2,1.1, MAT.dark, bu,by+.5,3);
+  const bell=new THREE.Mesh(new THREE.ConeGeometry(.35,.6,10), MAT.bell); bell.position.set(bu,by+1.6,3); hist.add(bell);
+  const bg=new THREE.Mesh(hipRoof(2.6,1.0,.9,.15,true), MAT.tileDark); bg.position.set(bu,by+3.4,3); hist.add(bg);
+  box(hist, .12,1.6,.12, MAT.bell, bu,by+4.3,3); box(hist, .9,.12,.12, MAT.bell, bu,by+5.3,3);
+  box(hist, .12,1.4,.12, MAT.bell, -46,CH+4.2,3); box(hist,.8,.12,.12, MAT.bell, -46,CH+5.1,3);  // croix du chœur
+  reg('chaminade','Bâtiment Chaminade','Corps central et avant-corps sud',1870,
+    "Corps principal de 3 niveaux, plan régulier : corps central encadré de 2 avant-corps sur la façade sud, couverts de toits en pavillon. Baies en plein cintre au rez-de-chaussée, en arc segmentaire aux étages ; décor en saillie (bandeaux, corniche, chaînes d'angle) caractéristique des années 1900. Enduit sur maçonnerie de moellons, pierre de taille pour les encadrements, tuiles creuses.", -10,H+5.6,-3, hist);
+  reg('aileEst','Aile est','Extension de 1885',1885,
+    "Troisième aile construite sur le modèle du corps principal, prolongeant l'ensemble vers l'est : elle triple la longueur du bâtiment d'origine. Pavillon d'angle à l'extrémité, toit à croupes couvert de tuiles.", 27.5,H+5.4,0, hist);
+  reg('chapelle','Chapelle Stanislas','Fresques de Nicolas Greschny',1882,
+    "Chapelle haute (à l'étage) dans le prolongement de l'aile ouest : nef unique de 4 travées contrebutée, chœur polygonal, partie formant transept éclairée par des triplets. L'intérieur est décoré de fresques signées Nicolas Greschny. Clocher-arcade sur le faîte.", -35,CH+7,3, hist);
+})();
+/* ---------- Sol, rues, voisinage ---------- */
+(function buildSite(){
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(1800,1140), MAT.ground); ground.rotation.x=-Math.PI/2; ground.position.set(0,-.05,-330); ground.receiveShadow=true; scene.add(ground);
+  flat(scene, SITE.campus, MAT.gravel, .04);                       // cours en stabilisé
+  SITE.streets.forEach(st=>{ ribbon(scene, st.pts, st.w+3.5, MAT.sidewalk, .02); ribbon(scene, st.pts, st.w, MAT.asphalt, .06); });
+  SITE.neighbours.forEach(n=> prism(scene, n.pts, n.h, [MAT.neighbourRoof, MAT.neighbour], 0));
+  // quartier au-delà des données OSM : blocs procéduraux (contexte)
+  let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  for (let i=0;i<260;i++){
+    const a=rnd()*Math.PI*2, r=170+rnd()*420, x=Math.cos(a)*r, z=Math.sin(a)*r;
+    if (z>230 && x>-320) continue;                                  // pente vers la mer / Suquet
+    const w=10+rnd()*22, d=10+rnd()*22, h=7+rnd()*14;
+    const m=box(scene, w,h,d, MAT.neighbour, x,0,z); m.rotation.y=rnd()*.6-.3; m.receiveShadow=true;
+  }
+  // Le Suquet (mont Chevalier) et sa tour, puis la baie de Cannes
+  const hill=new THREE.Mesh(G.sph, MAT.hill); hill.scale.set(150,46,120); hill.position.set(200,-4,330); hill.receiveShadow=true; scene.add(hill);
+  box(scene, 8,24,8, MAT.stone, 200,40,330); box(scene, 9,1.6,9, MAT.stone, 200,64,330);
+  box(scene, 14,12,26, MAT.ochreLight, 214,38,318); roof(scene, 14,26,4,214,50,318, MAT.tile);
+  const slope=new THREE.Mesh(new THREE.PlaneGeometry(2400,160,1,1), MAT.ground); slope.rotation.x=-Math.PI/2+0.12; slope.position.set(0,-9.6,320); slope.receiveShadow=true; scene.add(slope);
+  const sea=new THREE.Mesh(new THREE.PlaneGeometry(4000,2400), MAT.sea); sea.rotation.x=-Math.PI/2; sea.position.set(0,-19,1500); scene.add(sea);
+  // jardin, plateau sportif
+  flat(scene, [[2,-19],[46,-27],[50,-16],[24,4],[3,7]], MAT.lawn, .08);
+  const court=new THREE.Group(); court.position.set(24,0,-6); court.rotation.y=-.22; scene.add(court);
+  box(court, 34,.12,17, MAT.court, 0,.06,0); [[-16.6,0,.3,17],[16.6,0,.3,17],[0,-8.4,34,.3],[0,8.4,34,.3],[0,0,.3,17]].forEach(l=> box(court, l[2],.02,l[3], MAT.courtLine, l[0],.2,l[1]));
+})();
+
+/* ---------- Bâtiments contemporains (emprises OSM extrudées) ---------- */
+const DESC={
+  lalanne:"Pavillon Lalanne, construit en 1966 pour les classes primaires, agrandi en 2011 (internat porté à 190 lits) puis en 2021 (40 chambres supplémentaires). Long bâtiment nord-sud le long de la rue des Suisses.",
+  college:"Bâtiment édifié en 1970 pour le cycle du collège. Volume simple à toiture-terrasse ; attribution à cette emprise indicative.",
+  lycee:"Nouveau bâtiment de lycée construit en 1991 dans la continuité du bâtiment collège ; attribution à cette emprise indicative.",
+  resto:"Restauration scolaire et services, à l'angle sud-ouest du campus (extensions 1997-2013).",
+  resto2:"Annexe de la restauration scolaire.",
+  preau:"Galerie couverte fermant la cour au sud, dans l'esprit des portiques à colonnes de l'ensemble historique.",
+  gym:"Gymnase du complexe sportif, à l'est du campus (extensions 1997-2013).",
+  annexe:"Annexe nord-est : laboratoires et salles spécialisées (extensions 1997-2013).",
+  loge:"Loge d'accueil à l'entrée principale, place Stanislas, à l'angle du boulevard Guynemer et de la rue des Suisses.",
+  loge2:"Portail de l'entrée principale, place Stanislas."
+};
+function centroid(pts){ let x=0,z=0; pts.forEach(p=>{x+=p[0];z+=p[1];}); return [x/pts.length, z/pts.length]; }
+function scaled(pts,c,k){ return pts.map(p=>[c[0]+(p[0]-c[0])*k, c[1]+(p[1]-c[1])*k]); }
+function colonnade(parent, x0,z0,x1,z1, depth, bid){
+  const g=new THREE.Group(); const len=Math.hypot(x1-x0,z1-z0); g.position.set((x0+x1)/2,0,(z0+z1)/2); g.rotation.y=Math.atan2(-(z1-z0),(x1-x0)); parent.add(g);
+  box(g, len,.35,depth, MAT.stone, 0,3.7,0, bid); box(g, len,.8,.25, MAT.stone, 0,4.05,-depth/2+.12, bid);
+  const n=Math.max(2,Math.round(len/4)); for (let i=0;i<=n;i++){ const x=-len/2+.4+(len-.8)*i/n; cyl(g,.26,3.7,MAT.stone, x,0,-depth/2+.5); box(g,.62,.3,.62,MAT.stone, x,3.45,-depth/2+.5); }
+  return g;
+}
+(function buildModern(){
+  SITE.buildings.forEach(b=>{
+    if (b.id==='loge2') return;
+    const c=centroid(b.pts);
+    if (b.id==='preau'){ // galerie ouverte
+      const xs=b.pts.map(p=>p[0]); const i0=xs.indexOf(Math.min(...xs)), i1=xs.indexOf(Math.max(...xs));
+      colonnade(scene, b.pts[i0][0],b.pts[i0][1], b.pts[i1][0],b.pts[i1][1], 4.5, 'preau');
+      reg('preau',b.name,b.sub,b.year,DESC.preau, c[0],5.5,c[1]); return;
+    }
+    const h = b.id==='gym' ? 9 : (b.levels*3.35+.6);
+    const wall=b.id==='gym'?MAT.concrete:mat(b.color,{roughness:.95});
+    prism(scene, b.pts, h, [MAT.concrete, wall], 0, b.id);
+    if (b.id==='gym'){ prism(scene, scaled(b.pts,c,1.012), 1.2, [MAT.zinc,MAT.zinc], h, b.id); prism(scene, scaled(b.pts,c,1.01), 1.6, [MAT.glassModern,MAT.glassModern], 5.8, b.id); }
+    else for (let l=0;l<b.levels;l++) prism(scene, scaled(b.pts,c,1.006), 1.6, [MAT.glassModern,MAT.glassModern], l*3.35+1.15, b.id); // bandeaux vitrés
+    if (b.id==='lalanne'){ for (let l=1;l<b.levels;l++) prism(scene, scaled(b.pts,c,1.03), .18, [MAT.white,MAT.white], l*3.35-.1, b.id); } // balcons filants
+    if (b.id.startsWith('loge')){ roof(scene, 6,6,2.2, c[0],h,c[1], MAT.tile,.5); }
+    if (b.id!=='resto2' && b.id!=='loge2') reg(b.id,b.name,b.sub,b.year,DESC[b.id], c[0],h+3,c[1]);
+  });
+  // galerie à colonnes en bordure ouest de la cour d'honneur
+  colonnade(scene, -40.5,-13, -38.5,36, 3.4, 'lalanne');
+  // grille et portail de la place Stanislas
+  const gate=new THREE.Group(); gate.position.set(-58,0,-40); gate.rotation.y=0.35; scene.add(gate);
+  [-4.2,4.2].forEach(x=>{ box(gate,1.2,4.6,1.2,MAT.stone,x,0,0); box(gate,1.5,.4,1.5,MAT.stone,x,4.6,0); const b=new THREE.Mesh(G.sph,MAT.stone); b.scale.set(.5,.5,.5); b.position.set(x,5.4,0); gate.add(b); });
+  box(gate, 7.2,2.8,.1, MAT.dark, 0,.2,0); box(gate, 7.2,.1,.1, MAT.dark, 0,3.4,0);
+})();
+
+/* ---------- Végétation ---------- */
+function platane(x,z,s){ s=s||1; const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g);
+  cyl(g,.38*s,5*s,MAT.trunk,0,0,0,.3*s);
+  [[0,6.6,0,3.4],[1.9,5.9,.8,2.6],[-1.7,6.2,-.9,2.5],[.4,5.6,-2,2.2],[-.6,7.6,1.4,2.1]].forEach((c,i)=>{ const m=new THREE.Mesh(G.sph, i%2?MAT.leafDark:MAT.leaf); m.scale.set(c[3]*s,c[3]*.72*s,c[3]*s); m.position.set(c[0]*s,c[1]*s,c[2]*s); m.castShadow=m.receiveShadow=true; g.add(m); }); return g; }
+const frondGeo=new THREE.ConeGeometry(.55,5,5); frondGeo.rotateX(Math.PI/2); frondGeo.translate(0,0,2.5);
+function palmier(x,z,h){ h=h||7; const g=new THREE.Group(); g.position.set(x,0,z); g.rotation.y=(x*7+z*3)%6; scene.add(g);
+  cyl(g,.5,h,MAT.palmTrunk,0,0,0,.38);
+  const crown=new THREE.Mesh(G.sph,MAT.palmLeaf); crown.scale.set(1,.8,1); crown.position.y=h; g.add(crown);
+  for (let i=0;i<11;i++){ const f=new THREE.Mesh(frondGeo,MAT.palmLeaf); f.position.y=h+.2; f.rotation.order='YXZ'; f.rotation.y=i*Math.PI*2/11; f.rotation.x=.45+(i%3)*.22; f.scale.set(1,.28,1); f.castShadow=true; g.add(f); }
+  for (let i=0;i<6;i++){ const f=new THREE.Mesh(frondGeo,MAT.leafDark); f.position.y=h; f.rotation.order='YXZ'; f.rotation.y=i*Math.PI*2/6+.3; f.rotation.x=1.1; f.scale.set(.8,.25,.75); g.add(f); } return g; }
+function pin(x,z){ const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g); cyl(g,.4,7.5,MAT.trunk,0,0,0,.3);
+  const c=new THREE.Mesh(G.sph,MAT.pine); c.scale.set(5.5,2.4,5.5); c.position.y=8.4; c.castShadow=c.receiveShadow=true; g.add(c);
+  const c2=new THREE.Mesh(G.sph,MAT.leafDark); c2.scale.set(3.6,1.6,3.6); c2.position.set(1.2,9.8,-.8); c2.castShadow=true; g.add(c2); return g; }
+function cypres(x,z){ const g=new THREE.Group(); g.position.set(x,0,z); scene.add(g); cyl(g,.2,1.2,MAT.trunk,0,0,0);
+  const c=new THREE.Mesh(new THREE.ConeGeometry(1.15,9,7),MAT.cypress); c.position.y=5.6; c.castShadow=true; g.add(c); return g; }
+(function buildTrees(){
+  for (let z=-10;z<=36;z+=7.7){ platane(-33.5,z,.95); platane(-24.5,z+3.5,.9); }      // cour d'honneur bordée de platanes
+  [[8,-12],[16,-22],[26,-14],[36,-24],[43,-17],[12,0],[30,-2],[42,-9],[5,3],[20,-8]].forEach((p,i)=> palmier(p[0],p[1],6+(i%4)*1.2));  // palmiers des Canaries
+  [[-64,-40],[-50,-52],[-40,-51]].forEach(p=> palmier(p[0],p[1],8));
+  [[-30,66],[-14,64],[4,60]].forEach(p=> palmier(p[0],p[1],7));
+  [[58,-30],[62,-12],[14,34],[-2,44],[56,-2]].forEach(p=> pin(p[0],p[1]));
+  for (let z=-6;z<=40;z+=9) cypres(-61.5+z*.13,z);
+  [[-88,-30],[-95,10],[120,-40],[130,20],[-20,95],[40,80],[-70,80],[100,60]].forEach(p=>pin(p[0],p[1]));
+})();
+/* ---------- Lumière, ciel, heure ---------- */
+const hemi=new THREE.HemisphereLight(col('#8FC3EE'), col('#C7B08A'), .7); scene.add(hemi);
+const sun=new THREE.DirectionalLight(col('#FFF6E8'), 1.8); sun.castShadow=true; scene.add(sun); scene.add(sun.target);
+const isMobile=/Mobi|Android/i.test(navigator.userAgent);
+sun.shadow.mapSize.set(isMobile?2048:4096, isMobile?2048:4096);
+Object.assign(sun.shadow.camera,{left:-175,right:175,top:175,bottom:-175,near:20,far:900}); sun.shadow.bias=-.00035; sun.shadow.normalBias=.5; sun.shadow.radius=2;
+const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide, depthWrite:false, uniforms:{top:{value:new THREE.Color('#3E86CF')},horizon:{value:new THREE.Color('#CFE3F3')}},
+  vertexShader:'varying vec3 vP; void main(){ vP=(modelMatrix*vec4(position,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader:'uniform vec3 top; uniform vec3 horizon; varying vec3 vP; void main(){ float t=clamp(normalize(vP).y*1.7,0.,1.); gl_FragColor=vec4(mix(horizon,top,pow(t,.65)),1.); }'});
+const sky=new THREE.Mesh(new THREE.SphereGeometry(1900,24,12), skyMat); scene.add(sky);
+scene.fog=new THREE.Fog(col('#CFE3F3'), 380, 1500);
+const C=(a,b,t)=>new THREE.Color(a).lerp(new THREE.Color(b), Math.max(0,Math.min(1,t)));
+function setHour(h){
+  const t=(h-6)/15, az=Math.PI*t, el=Math.sin(Math.PI*t);
+  const dir=new THREE.Vector3(Math.cos(az)*.95, .06+el*.95, .45+.15*el).normalize();
+  sun.position.copy(dir).multiplyScalar(420); sun.target.position.set(0,0,0);
+  const day=Math.min(1, el/.55);
+  sun.color.copy(C('#FF9A52','#FFF6E8', el/.45).convertSRGBToLinear()); sun.intensity=.15+1.75*Math.pow(el,.55);
+  hemi.color.copy(C('#B48A78','#8FC3EE', day).convertSRGBToLinear()); hemi.intensity=.3+.5*day;
+  const top = el<.3 ? C('#5A5A86','#3E86CF', el/.3) : C('#3E86CF','#2F7ACB',(el-.3)/.7);
+  const hor = el<.3 ? C('#F2A66C','#CFE3F3', el/.3) : new THREE.Color('#CFE3F3');
+  skyMat.uniforms.top.value.copy(top); skyMat.uniforms.horizon.value.copy(hor);
+  scene.fog.color.copy(hor.clone().convertSRGBToLinear());
+  const glow = el<.32 ? (.32-el)/.32 : 0; MAT.glass.emissiveIntensity=glow*.9; MAT.glassModern.emissiveIntensity=glow*.6;
+  renderer.toneMappingExposure=.92+.18*day;
+  const hh=Math.floor(h), mm=Math.round((h-hh)*60); hourOut.textContent=hh+'h'+(mm?String(mm).padStart(2,'0'):'');
+}
+const hourInput=document.getElementById('hour'), hourOut=document.getElementById('hourOut');
+hourInput.addEventListener('input',()=>setHour(parseFloat(hourInput.value)));
+
+/* ---------- Caméra : orbite maison (glisser, molette, pincer, déplacer) ---------- */
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ctl={target:new THREE.Vector3(5,0,-5), sph:new THREE.Spherical(), dTheta:0,dPhi:0,dZoom:1, pan:new THREE.Vector3(), fly:null};
+camera.position.set(-110,125,165); ctl.sph.setFromVector3(camera.position.clone().sub(ctl.target));
+function flyTo(pos,target,dur){ ctl.fly={p0:camera.position.clone(),p1:new THREE.Vector3().fromArray(pos),t0:ctl.target.clone(),t1:new THREE.Vector3().fromArray(target),t:0,dur:reduced?.01:(dur||1.5)}; }
+const _f=new THREE.Vector3(), _r=new THREE.Vector3(), _up=new THREE.Vector3(0,1,0);
+function pan(dx,dy){ const k=ctl.sph.radius*.0017; camera.getWorldDirection(_f); _f.y=0; _f.normalize(); _r.crossVectors(_f,_up); ctl.pan.addScaledVector(_r,-dx*k).addScaledVector(_f,dy*k); }
+function updateCamera(dt){
+  if (ctl.fly){ const f=ctl.fly; f.t=Math.min(1,f.t+dt/f.dur); const e=f.t<.5?4*f.t*f.t*f.t:1-Math.pow(-2*f.t+2,3)/2;
+    camera.position.lerpVectors(f.p0,f.p1,e); ctl.target.lerpVectors(f.t0,f.t1,e); camera.lookAt(ctl.target);
+    if (f.t>=1){ ctl.sph.setFromVector3(camera.position.clone().sub(ctl.target)); ctl.fly=null; } return; }
+  ctl.sph.theta+=ctl.dTheta; ctl.sph.phi+=ctl.dPhi; ctl.sph.radius*=ctl.dZoom; ctl.target.add(ctl.pan);
+  ctl.dTheta*=.82; ctl.dPhi*=.82; ctl.dZoom=1+(ctl.dZoom-1)*.78; ctl.pan.multiplyScalar(.8);
+  ctl.sph.phi=Math.max(.1,Math.min(1.52,ctl.sph.phi)); ctl.sph.radius=Math.max(12,Math.min(750,ctl.sph.radius));
+  ctl.target.x=Math.max(-450,Math.min(450,ctl.target.x)); ctl.target.z=Math.max(-450,Math.min(520,ctl.target.z)); ctl.target.y=Math.max(0,Math.min(40,ctl.target.y));
+  camera.position.setFromSpherical(ctl.sph).add(ctl.target); if (camera.position.y<1.8) camera.position.y=1.8; camera.lookAt(ctl.target);
+}
+const ptrs=new Map(); let downInfo=null, lastPinch=0, lastMid=null;
+canvas.addEventListener('pointerdown',e=>{ canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,shift:e.shiftKey||e.ctrlKey});
+  if (ptrs.size===1) downInfo={x:e.clientX,y:e.clientY,t:performance.now(),moved:false,b:e.button};
+  if (ptrs.size===2){ const p=[...ptrs.values()]; lastPinch=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y); lastMid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2}; }
+  ctl.fly=null; canvas.classList.add('dragging'); });
+canvas.addEventListener('pointermove',e=>{ const p=ptrs.get(e.pointerId); if(!p) return; const dx=e.clientX-p.x, dy=e.clientY-p.y; p.x=e.clientX; p.y=e.clientY;
+  if (ptrs.size===1){ if (downInfo && Math.abs(e.clientX-downInfo.x)+Math.abs(e.clientY-downInfo.y)>6) downInfo.moved=true;
+    if (p.b===2||p.b===1||p.shift) pan(dx,dy); else { ctl.dTheta-=dx*.0045; ctl.dPhi-=dy*.0045; } }
+  else if (ptrs.size===2){ const q=[...ptrs.values()]; const d=Math.hypot(q[0].x-q[1].x,q[0].y-q[1].y), mid={x:(q[0].x+q[1].x)/2,y:(q[0].y+q[1].y)/2};
+    if (lastPinch) ctl.dZoom*=Math.pow(lastPinch/d,.9); lastPinch=d; if (lastMid) pan((mid.x-lastMid.x)*.8,(mid.y-lastMid.y)*.8); lastMid=mid; if(downInfo) downInfo.moved=true; } });
+function endPtr(e){ ptrs.delete(e.pointerId); if (ptrs.size<2){lastPinch=0;lastMid=null;}
+  if (ptrs.size===0){ canvas.classList.remove('dragging'); if (downInfo && !downInfo.moved && downInfo.b===0 && performance.now()-downInfo.t<500) pick(e.clientX,e.clientY); downInfo=null; } }
+canvas.addEventListener('pointerup',endPtr); canvas.addEventListener('pointercancel',endPtr);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('wheel',e=>{ e.preventDefault(); ctl.dZoom*=Math.exp(e.deltaY*.0011); ctl.fly=null; },{passive:false});
+
+/* ---------- Sélection ---------- */
+const raycaster=new THREE.Raycaster(); let selected=null; const hiCache=new Map();
+function hiMat(m){ if(!hiCache.has(m)){ const c=m.clone(); c.emissive=col('#D2704B'); c.emissiveIntensity=.3; hiCache.set(m,c);} return hiCache.get(m); }
+function pick(cx,cy){ const r=canvas.getBoundingClientRect(); const v=new THREE.Vector2(((cx-r.left)/r.width)*2-1, -((cy-r.top)/r.height)*2+1);
+  raycaster.setFromCamera(v,camera); const hit=raycaster.intersectObjects(pickables,false)[0]; select(hit?hit.object.userData.bid:null, !!hit); }
+const selBox=document.getElementById('sel'), listEl=document.getElementById('list');
+const VIEW={chaminade:[-48,42,80],aileEst:[-40,42,78],chapelle:[-58,30,52],lalanne:[62,36,44],college:[52,36,48],lycee:[52,34,50],resto:[46,30,44],preau:[6,24,46],gym:[-52,32,46],annexe:[-40,28,48],loge:[-34,16,38]};
+function select(id, fly){
+  pickables.forEach(m=>{ if(!m.userData.orig) m.userData.orig=m.material; m.material = (id && m.userData.bid===id) ? (Array.isArray(m.userData.orig)?m.userData.orig.map(hiMat):hiMat(m.userData.orig)) : m.userData.orig; });
+  selected=id; listEl.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.id===id));
+  document.querySelectorAll('.label').forEach(l=>l.classList.toggle('sel',l.dataset.id===id));
+  if (!id){ selBox.innerHTML='<p class="k">Sélection</p><h2>Vue d\'ensemble du campus</h2><p>Cliquez un bâtiment dans la scène ou dans la liste. Glissez pour tourner, molette ou pincement pour zoomer, clic droit ou deux doigts pour déplacer.</p>'; return; }
+  const b=B[id]; selBox.innerHTML='<p class="k">'+b.year+(b.sub?' · '+b.sub:'')+'</p><h2>'+b.name+'</h2><p>'+b.desc+'</p>';
+  if (fly){ const a=b.world, o=VIEW[id]||[-40,34,60]; flyTo([a.x+o[0], a.y*.5+o[1], a.z+o[2]], [a.x, a.y*.45, a.z], 1.6); }
+  if (window.innerWidth<=720) document.getElementById('fiche').classList.add('open');
+}
+
+/* ---------- Étiquettes, liste, points de vue ---------- */
+hist.updateMatrixWorld(true);
+const labelsEl=document.getElementById('labels'), labels=[];
+for (const id in B){ const b=B[id]; b.world = b.group ? b.group.localToWorld(b.anchor.clone()) : b.anchor.clone();
+  const el=document.createElement('div'); el.className='label'; el.dataset.id=id; el.innerHTML=b.name+'<small>'+b.year+'</small>'; labelsEl.appendChild(el); labels.push({el,pos:b.world,far:400}); }
+const STREETS={'Boulevard Guynemer':[20,-58],'Rue des Suisses':[-72,12],'Rue Louis Pastour':[112,-22],'Place Stanislas':[-75,-56],'Boulevard Vallombrosa':[-110,-50]};
+for (const n in STREETS){ const el=document.createElement('div'); el.className='label street'; el.textContent=n; labelsEl.appendChild(el); labels.push({el,pos:new THREE.Vector3(STREETS[n][0],1.5,STREETS[n][1]),far:600}); }
+const showLabels=document.getElementById('showLabels');
+function updateLabels(){ const on=showLabels.checked; const w=labelsEl.clientWidth, h=labelsEl.clientHeight, v=new THREE.Vector3();
+  for (const l of labels){ if(!on){ l.el.style.opacity=0; continue; } v.copy(l.pos).project(camera); const d=camera.position.distanceTo(l.pos);
+    if (v.z>1 || Math.abs(v.x)>1.1 || Math.abs(v.y)>1.1 || d>l.far){ l.el.style.opacity=0; continue; }
+    l.el.style.opacity = d>l.far*.7 ? (l.far-d)/(l.far*.3) : 1; l.el.style.transform='translate('+((v.x+1)/2*w).toFixed(1)+'px,'+((1-v.y)/2*h).toFixed(1)+'px) translate(-50%,-100%)'; } }
+const GROUPS=[['Ensemble historique · inventaire Mérimée',['chaminade','aileEst','chapelle']],['Campus contemporain',['lalanne','college','lycee','resto','preau','gym','annexe','loge']]];
+GROUPS.forEach(g=>{ const li=document.createElement('li'); li.className='grp'; li.textContent=g[0]; listEl.appendChild(li);
+  g[1].forEach(id=>{ const b=B[id]; if(!b) return; const li=document.createElement('li'); const bt=document.createElement('button'); bt.dataset.id=id;
+    bt.innerHTML='<span class="yr">'+b.year+'</span><span class="nm">'+b.name+(b.sub?'<small>'+b.sub+'</small>':'')+'</span>'; bt.addEventListener('click',()=>select(id,true)); li.appendChild(bt); listEl.appendChild(li); }); });
+const VIEWS=[['Vue d\'ensemble',[-110,125,165],[5,0,-5]],['Façade sud & jardin',[34,20,34],[8,9,-34]],['Cour d\'honneur',[-30,22,72],[-31,6,-6]],['Chapelle',[-102,24,8],[-42,9,-33]],['Boulevard Guynemer',[18,22,-122],[5,9,-42]],['Place Stanislas',[-122,18,-92],[-52,6,-42]],['Vers la baie',[60,95,-215],[20,0,90]]];
+const viewsEl=document.getElementById('views');
+VIEWS.forEach((v,i)=>{ const b=document.createElement('button'); b.className='chip'+(i?'':' active'); b.textContent=v[0]; b.addEventListener('click',()=>{ viewsEl.querySelectorAll('.chip').forEach(c=>c.classList.remove('active')); b.classList.add('active'); select(null); flyTo(v[1],v[2],1.8); }); viewsEl.appendChild(b); });
+document.getElementById('ficheHead').addEventListener('click',()=>{ if (window.innerWidth<=720) document.getElementById('fiche').classList.toggle('open'); });
+
+/* ---------- Boucle ---------- */
+buildWindows();
+const app=document.getElementById('app'), compass=document.getElementById('compass');
+function resize(){ const w=app.clientWidth, h=app.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(app); resize();
+setHour(parseFloat(hourInput.value));
+let last=performance.now(), first=true;
+function frame(now){ const dt=Math.min(.05,(now-last)/1000); last=now; updateCamera(dt); renderer.render(scene,camera); updateLabels();
+  compass.style.transform='rotate('+(ctl.fly?Math.atan2(camera.position.x-ctl.target.x,camera.position.z-ctl.target.z):ctl.sph.theta)*180/Math.PI+'deg)';
+  if (first){ first=false; document.getElementById('loading').classList.add('off'); } requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+</script>
